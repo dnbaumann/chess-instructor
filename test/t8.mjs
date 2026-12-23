@@ -1,0 +1,2 @@
+import {boot,mine,hist,ok} from './lib.mjs'; const {b,p}=await boot(700,500,{moves:[],me:'w',level:2,coach:false}); await p.waitForTimeout(2500);
+await p.evaluate(()=>{const o=Worker.prototype.postMessage;let n=0;Worker.prototype.postMessage=function(m,...a){if(typeof m==='string'&&m.startsWith('go')&&n++<1)return;return o.call(this,m,...a)}}); await p.fill('#say','e4');await p.press('#say','Enter');await p.waitForTimeout(300);await mine(p,40000);ok('opponent recovers',(await hist(p)).split(' ').length===2,await hist(p));await b.close();

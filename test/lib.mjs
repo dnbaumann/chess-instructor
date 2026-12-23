@@ -1,0 +1,10 @@
+import { open } from './shot.mjs'; import fs from 'fs';
+export const boot = async (w,h,saved) => { const {b,p}=await open(w,h);
+ await p.route('**/js/main.js', r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/js/main.js','utf8')+'\nwindow.T=()=>({board,lesson,mode,warning,tip,arrow,glow,game,me,ply,picked,thinking,moving});'}));
+ if(saved) await p.addInitScript(s=>{ if(!localStorage.getItem('chess-instructor-game')) localStorage.setItem('chess-instructor-game',JSON.stringify(s))},saved);
+ await p.goto('http://127.0.0.1:8123/'); await p.waitForFunction('window.T&&T().board',null,{timeout:12000}); await p.waitForTimeout(800); return {b,p}; };
+export const xy=(p,sq)=>p.evaluate(sq=>{const B=T().board,r=B.canvas.getBoundingClientRect();const v=B.camera.position.clone().set('abcdefgh'.indexOf(sq[0])-3.5,(T().mode==="learn"?T().lesson.game:T().game).get(sq)?.6:.05,4.5-+sq[1]).project(B.camera);return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},sq);
+export const clk=async(p,sq)=>p.mouse.click(...await xy(p,sq));
+export const mine=(p,t=60000)=>p.waitForFunction('!T().moving&&!T().thinking&&(T().game.turn()===T().me||T().game.isGameOver())',null,{timeout:t});
+export const hist=p=>p.evaluate('T().game.history().join(" ")');
+export const ok=(n,c,x='')=>console.log(c?'ok  ':'FAIL',n,x);

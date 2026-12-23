@@ -1,0 +1,16 @@
+import {boot,xy,clk,ok} from './lib.mjs'; const {b,p}=await boot(900,600); const L=()=>p.evaluate('T().lesson.game.history().join(" ")'); const idle=(n)=>p.waitForFunction(n=>!T().lesson.moving&&T().lesson.at>=n,n,{timeout:15000});
+await p.click('#t-learn'); await p.waitForTimeout(1200); await p.screenshot({path:'/tmp/l1.png'}); ok('20 listed',await p.locator('.opening').count()===40);
+await p.fill('#l-find','petrov'); ok('search',await p.locator('.opening:visible').count()===1); await p.click('.opening:has-text("Petrov")'); await p.waitForTimeout(1200); await p.waitForTimeout(1500);ok('board turned',await p.evaluate('T().board.camera.position.z<0'));
+for(let i=1;i<=3;i++){await p.click('#l-next');await idle(i)} ok('walk',await L()==='e4 e5 Nf3',await p.innerText('#l-note')); 
+await clk(p,'g8');await clk(p,'f6');await idle(4); ok('walk by hand',(await L()).endsWith('Nf6')); await p.waitForTimeout(400); await p.screenshot({path:'/tmp/l2.png'});
+await p.click('#l-prev'); ok('back',await L()==='e4 e5 Nf3');
+await p.click('#l-quiz'); await idle(1); await clk(p,'d7');await clk(p,'d5'); ok('refused',/Not d5/.test(await p.innerText('#l-head'))&&await L()==='e4',await p.innerText('#l-note'));
+let [x,y]=await xy(p,'c7'),[u,v]=await xy(p,'c5'); await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(u,v,{steps:4});await p.mouse.up(); ok('2nd miss glows',await p.evaluate('T().lesson.glow')==='e7'); 
+await clk(p,'a7');await clk(p,'a6'); ok('3rd shows',!!(await p.evaluate('T().lesson.arrow'))); 
+await p.emulateMedia({reducedMotion:'reduce'});
+const auto=async()=>{for(let k=0;k<14;k++){const m=await p.evaluate(()=>{const l=T().lesson;if(l.finished)return null;if(l.can()){const w=l.expected();l.play(w.from,w.to);}return l.at});if(m===null)break;await p.waitForFunction('T().lesson.finished||T().lesson.can()',null,{timeout:15000})}};
+await auto(); ok('finish with slips',/3 slips/.test(await p.innerText('#l-note')),await p.innerText('#l-note'));
+await p.click('#l-quiz'); await p.waitForFunction('T().lesson.can()'); await auto(); ok('clean = learned',/Line learned/.test(await p.innerText('#l-head'))&&/Learned/.test(await p.innerText('#l-lines'))); await p.waitForTimeout(500); await p.screenshot({path:'/tmp/l3.png'});
+await p.click('#l-mix'); await p.waitForFunction('T().lesson.can()'); ok('surprise',await p.evaluate('T().lesson.mixed')); await auto();
+await p.click('#l-play'); await p.waitForTimeout(500); ok('play on',await p.evaluate('T().mode==="play"&&T().game.history().length>10&&T().me==="b"')); await p.waitForFunction('T().game.turn()==="b"&&!T().thinking&&!T().moving',null,{timeout:20000}); ok('computer continues',true,(await p.innerText('#c-text')));
+await p.reload(); await p.waitForFunction('window.T&&T().board'); await p.click('#t-learn'); ok('progress kept',/of 129 lines learned/.test(await p.innerText('#l-total')),await p.innerText('#l-total')); await b.close();

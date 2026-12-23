@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chess Instructor</title>
+<meta name="description" content="A realistic 3D chess board for playing against the computer and learning openings. Turned wooden pieces stand on a walnut and maple board that can be rotated and zoomed. Forty opening lessons explain each move, then test it from memory. An optional coach warns about mistakes, explains them and gives hints during games. Also known as a chess trainer, chess tutor or opening trainer, played against Stockfish.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23421a21'/%3E%3Ctext x='50' y='76' font-size='76' text-anchor='middle' fill='%23e9c284'%3E%E2%99%9E%EF%B8%8E%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Chess board">
+    <div id="c-warn" role="alertdialog" aria-labelledby="w-head" aria-describedby="w-text" hidden>
+      <strong id="w-head">Look again at that move</strong><p id="w-text"></p>
+      <div class="pair"><button id="c-back" class="gold">Take it back</button><button id="c-keep">Play on</button></div>
+    </div>
+    <div id="felt"><canvas id="board" tabindex="0" aria-describedby="keys"></canvas></div>
+    <p id="fallback" hidden></p>
+    <div id="views">
+      <button id="v-seat" aria-pressed="true">Seated</button><button id="v-top" aria-pressed="false">From above</button><button id="flip">Turn board</button>
+    </div>
+    <dialog id="promo" aria-label="Choose a piece for your pawn"><p>Promote your pawn to</p><div></div></dialog>
+  </section>
+  <aside>
+    <header><h1>Chess Instructor</h1><button id="new" class="gold">New game</button></header>
+    <div id="tabs"><button id="t-play" aria-pressed="true">Play</button><button id="t-learn" aria-pressed="false">Learn openings</button></div>
+    <progress id="load" max="1" value="0" aria-label="Loading the opponent"></progress>
+
+    <div id="play">
+      <div id="status" role="status" aria-live="polite"><strong id="turn">Setting up the board</strong><span id="detail"></span></div>
+      <section id="coach" aria-label="Coach">
+        <div class="top"><h2>Coach</h2><button id="c-on" role="switch" aria-checked="false" aria-label="Coach"><span></span></button></div>
+        <p id="c-text" role="status" aria-live="polite"></p>
+        <div class="pair" id="c-ask"><button id="c-hint">Give me a hint</button><button id="c-threat">Any threats?</button></div>
+      </section>
+      <dl id="sides"></dl>
+      <div id="sheet"><p id="empty">Your moves will be written here. Click a piece to see where it can go, or drag it.</p><ol id="moves"></ol></div>
+      <nav aria-label="Step through the game">
+        <button id="first" aria-label="First move">⏮&#xFE0E;</button><button id="prev" aria-label="Previous move">◀&#xFE0E;</button><button id="next" aria-label="Next move">▶&#xFE0E;</button><button id="last" aria-label="Latest move">⏭&#xFE0E;</button>
+      </nav>
+      <div class="pair"><button id="undo">Take back</button><button id="resign">Resign</button></div>
+      <form id="typed"><label for="say">Type a move</label><input id="say" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e4, Nf3, O-O"><button>Play</button></form>
+    </div>
+
+    <div id="learn" hidden>
+      <div id="l-list"><p id="l-total"></p><input id="l-find" type="search" placeholder="Find an opening" aria-label="Find an opening" autocomplete="off"><p id="l-none" hidden>No opening matches that.</p><div id="l-groups"></div></div>
+      <div id="l-detail" hidden>
+        <button id="l-back">All openings</button>
+        <h2 id="l-name"></h2>
+        <ul id="l-ideas"></ul>
+        <div id="l-lines"></div>
+        <div id="l-note" role="status" aria-live="polite"><strong id="l-head"></strong><p id="l-text"></p><p id="l-text2"></p></div>
+        <progress id="l-count" max="1" value="0" aria-label="Progress through this line"></progress>
+        <div class="pair" id="l-step"><button id="l-prev">Back</button><button id="l-next" class="gold">Next</button></div>
+        <button id="l-play" class="gold">Play on against the computer</button>
+        <button id="l-show">Show me the move</button>
+        <button id="l-quiz">Practice from memory</button>
+        <button id="l-walk">Walk through it again</button>
+        <button id="l-mix">Surprise me with a line</button>
+      </div>
+    </div>
+
+    <details><summary>Settings and help</summary>
+      <div class="pair"><button id="copy">Copy game</button><button id="sound" aria-pressed="true">Sound on</button></div>
+      <p id="keys">Drag empty space to turn the board and scroll to zoom. On the keyboard, use the arrow keys and Enter on the board, or type a move. Your game and lesson progress are kept in this browser only.</p>
+      <p>The opponent and coach use <a href="https://github.com/nmrugg/stockfish.js">Stockfish 18</a>, free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL</a>.</p>
+    </details>
+  </aside>
+</main>
+<dialog id="setup" aria-labelledby="setup-h">
+  <form method="dialog">
+    <h2 id="setup-h">New game</h2>
+    <fieldset id="colour"><legend>Play as</legend>
+      <label><input type="radio" name="side" value="w" id="s-w" checked><span>White</span></label><label><input type="radio" name="side" value="b" id="s-b"><span>Black</span></label><label><input type="radio" name="side" value="r" id="s-r"><span>Either</span></label>
+    </fieldset>
+    <fieldset><legend><label for="drill">Practice an opening</label></legend><select id="drill"><option value="">No, just play</option></select></fieldset>
+    <fieldset><legend>Opponent</legend><input type="range" id="level" min="1" max="8" step="1" value="3" aria-label="Opponent strength" aria-describedby="level-note"><p id="level-note"><b></b><span></span></p></fieldset>
+    <div class="row"><button id="cancel" value="no" type="button">Keep playing</button><button class="gold" value="go" id="start">Start game</button></div>
+  </form>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

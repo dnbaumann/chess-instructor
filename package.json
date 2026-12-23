@@ -1,0 +1,19 @@
+{
+  "name": "chess-instructor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A realistic 3D chess board with opening lessons and a coach",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "python3 -m http.server 8123 --bind 127.0.0.1 --directory src",
+    "check-lessons": "node test/book.mjs deep",
+    "test": "bash test/all.sh 1 2 6 7 && bash test/all.sh 5 8 9"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
+    "stockfish": "18.0.8"
+  }
+}

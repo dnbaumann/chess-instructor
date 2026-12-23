@@ -1,0 +1,13 @@
+import {boot,xy,clk,mine,hist,ok} from './lib.mjs'; const {b,p}=await boot(1280,800,{moves:[],me:'w',level:2,coach:false});
+await clk(p,'e2'); ok('pick',await p.evaluate('T().picked')==='e2'); await p.screenshot({path:'/tmp/pick.png'});
+await clk(p,'e5'); ok('illegal ignored',await hist(p)===''); await clk(p,'e2'); await clk(p,'e4'); await mine(p); let h=await hist(p); ok('click move + reply',h.split(' ').length===2&&h.startsWith('e4'),h);
+let [x,y]=await xy(p,'g1'),[u,v]=await xy(p,'f3'); await p.mouse.move(x,y); await p.mouse.down(); await p.mouse.move((x+u)/2,(y+v)/2,{steps:4}); await p.mouse.move(u,v,{steps:4}); await p.mouse.up(); await p.waitForTimeout(300); await mine(p); h=await hist(p); ok('drag move',h.split(' ')[2]==='Nf3',h);
+[x,y]=await xy(p,'f1');[u,v]=await xy(p,'f6'); await p.mouse.move(x,y); await p.mouse.down(); await p.mouse.move(u,v,{steps:4}); await p.mouse.up(); ok('illegal drop rejected',await hist(p)===h);
+await p.click('#prev'); await p.click('#prev'); ok('review',await p.evaluate('T().ply')===2,await p.innerText('#turn')); await p.click('#last'); ok('live',await p.evaluate('T().ply')===null);
+await p.click('#undo'); ok('undo',(await hist(p)).split(' ').length===2);
+await p.fill('#say','a4'); await p.press('#say','Enter'); await p.waitForTimeout(100); await p.click('#undo'); await p.waitForTimeout(2500); ok('undo while thinking',(await hist(p)).split(' ').length===2&&!(await p.evaluate('T().thinking')),await hist(p));
+await p.fill('#say','Qh9'); await p.press('#say','Enter'); ok('bad text',/not a legal/.test(await p.innerText('#detail')));
+await p.reload(); await p.waitForFunction('window.T&&T().board'); ok('restored',(await hist(p)).split(' ').length===2);
+await p.focus('#board'); for(const k of ['ArrowUp','Enter'])await p.keyboard.press(k); ok('keyboard cursor',/e3|e2/.test(await p.innerText('#detail')),await p.innerText('#detail'));
+await p.click("#resign",{timeout:4000}); await p.waitForTimeout(1500); await p.screenshot({path:'/tmp/resign.png'}); ok('resign',/resigned/.test(await p.innerText('#turn')));
+await p.click('#new'); await p.waitForTimeout(300); await p.screenshot({path:'/tmp/new.png'}); await p.click('#s-b',{force:true}); await p.click('#start'); await p.waitForTimeout(500); await mine(p); ok('black: computer opens',(await hist(p)).split(' ').length===1,await hist(p)); await p.waitForTimeout(1500); await p.screenshot({path:'/tmp/black.png'}); await b.close();
