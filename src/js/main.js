@@ -4,6 +4,9 @@ import { Engine, LEVELS } from './engine.js';
 import { Board } from './board.js';
 import { Lesson } from './lesson.js';
 import { OPENINGS, byId, key, noteFor } from './openings.js';
+import { Trainer } from './train.js';
+import { keepGame, openingOf, addMistake, describe } from './games.js';
+import { Commentary } from './commentary.js';
 import * as Coach from './coach.js';
 
 const $ = id => document.getElementById(id), KEY = 'chess-instructor-game';
@@ -15,18 +18,20 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 let game = new Chess(), me = 'w', level = 2, resigned = null, sound = true;
 let ply = null;        // null shows the live position; a number shows that many half-moves
 let picked = null, cursor = null, moving = false, thinking = false, turnId = 0, trouble = '', board, engine;
-let mode = 'play', lesson, drill = null; // drill: id of the opening being practiced in this game
+let mode = 'play', lesson, trainer, drill = null; // drill: id of the opening being practiced in this game
 let coach = true, tip = '', warning = null, arrow = null, glow = null, hintStep = 0, study = null, asking = false;
+let talking = false, talk; // the commentary view: the same game, with notes on every move beside the board
+let gid = Date.now(), caught = []; // caught: moves the coach stopped in this game, for the review
 
 /* ---------- state ---------- */
 const lan = m => m.from + m.to + (m.promotion || '');
-const state = () => ({ moves: game.history({ verbose: true }).map(lan).slice(0, warning ? -1 : undefined), me, level, resigned, sound, coach, drill });
+const state = () => ({ moves: game.history({ verbose: true }).map(lan).slice(0, warning ? -1 : undefined), me, level, resigned, sound, coach, drill, gid, caught, talking });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch { } }
 function restore(s) {
   try {
     if (!s || !Array.isArray(s.moves)) return;
     const g = new Chess(); for (const m of s.moves) g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
-    game = g; me = s.me === 'b' ? 'b' : 'w'; level = LEVELS[s.level] ? s.level : 2; resigned = s.resigned || null; sound = s.sound !== false; coach = s.coach !== false; drill = byId(s.drill) ? s.drill : null;
+    game = g; me = s.me === 'b' ? 'b' : 'w'; level = LEVELS[s.level] ? s.level : 2; resigned = s.resigned || null; sound = s.sound !== false; coach = s.coach !== false; drill = byId(s.drill) ? s.drill : null; gid = s.gid || gid; talking = s.talking === true; caught = Array.isArray(s.caught) ? s.caught : [];
   } catch (e) { console.warn('Could not restore the saved game', e); }
 }
 const over = () => resigned || game.isGameOver();
@@ -34,7 +39,7 @@ const live = () => ply === null;
 const myTurn = () => live() && !moving && !thinking && !over() && game.turn() === me;
 
 function shown() { // the position on the board: live, or an earlier one while stepping back
-  if (mode === 'learn') return { g: lesson.game, h: lesson.game.history({ verbose: true }) };
+  if (mode !== 'play') { const g = desk().game; return { g, h: g.history({ verbose: true }) }; }
   const h = game.history({ verbose: true }), n = ply ?? h.length;
   const g = n === h.length ? game : new Chess(n ? h[n - 1].after : undefined);
   return { g, h: h.slice(0, n) };
@@ -46,8 +51,8 @@ function arrange() { const { g, h } = shown(); board?.arrange(g.board().flat().f
 function marks() {
   const { g, h } = shown(), last = h.at(-1);
   const king = g.inCheck() ? g.board().flat().find(p => p && p.type === 'k' && p.color === g.turn())?.square : null;
-  const targets = picked ? [...new Map(g.moves({ square: picked, verbose: true }).map(m => [m.to, { square: m.to, take: !!m.captured }])).values()] : [];
-  board?.mark({ last: last && [last.from, last.to], picked: picked || (mode === 'learn' ? lesson.glow : glow), targets, check: king, cursor, arrow: mode === 'learn' ? lesson.arrow : live() ? arrow : null });
+  const d = desk(), targets = picked ? [...new Map(g.moves({ square: picked, verbose: true }).map(m => [m.to, { square: m.to, take: !!m.captured }])).values()] : [];
+  board?.mark({ last: last && [last.from, last.to], picked: picked || d.glow, targets, check: king, cursor, arrow: d.arrow, slip: d.wrong });
 }
 function result() {
   if (resigned) return ['You resigned', `${word(other(me))} wins.`];
@@ -58,7 +63,7 @@ function result() {
   return ['Draw by the fifty-move rule', 'Fifty moves passed without a capture or a pawn move.'];
 }
 function panel() {
-  coachPanel();
+  coachPanel(); if (talking && mode === 'play') narrate();
   const h = game.history({ verbose: true }), n = ply ?? h.length;
   let t, d;
   if (!live()) { t = n ? `After ${Math.ceil(n / 2)}${n % 2 ? '.' : '...'} ${h[n - 1].san}` : 'Starting position'; d = 'Step to the latest move to keep playing.'; }
@@ -91,9 +96,14 @@ function panel() {
   const cur = $('moves').querySelector('[aria-current]'), box = $('sheet');
   if (cur) { const y = cur.offsetTop; if (y < box.scrollTop + 10 || y > box.scrollTop + box.clientHeight - 45) box.scrollTop = y - box.clientHeight / 2; }
 
+  $('p-review').hidden = !over() || !h.length || !live();
   $('first').disabled = $('prev').disabled = n === 0; $('next').disabled = $('last').disabled = live();
   $('undo').disabled = !h.some(m => m.color === me) || moving; $('resign').disabled = !!over() || !h.length; $('copy').disabled = !h.length;
   $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound);
+}
+function narrate() { // a move the coach is still questioning gets no note yet
+  const all = game.history({ verbose: true }), moves = warning ? all.slice(0, -1) : all, done = over();
+  talk.update({ moves, me, ply: ply ?? moves.length, hide: !done && (game.turn() === me || !!warning), end: done ? result().join('. ') : '', draw: !!done && !resigned && !game.isCheckmate() });
 }
 function refresh() { arrange(); if (mode === 'play') panel(); }
 
@@ -127,7 +137,7 @@ async function review(m, before, id) {
   const [pre, post] = await Promise.all([before, engine.analyse(where(), { ms: 500 })]); if (id !== turnId) return false;
   const v = Coach.judge(m, pre, post); if (!v) { tip = ''; return false; }
   const left = was?.inside && was.o.side === me ? [...(was.o.next.get(key(sans.slice(0, -1))) || [])] : [], lead = left.length ? `Your ${was.o.name} lesson plays ${left[0]} here. ` : '';
-  if (v.stop) { warning = v; tip = `${lead}${v.why}${v.missed && v.bestPiece ? ` Look again at your ${v.bestPiece}.` : ' Do you want to look for something safer?'}`; return true; }
+  if (v.stop) { warning = Object.assign(v, { m, pre }); tip = `${lead}${v.why}${v.missed && v.bestPiece ? ` Look again at your ${v.bestPiece}.` : ' Do you want to look for something safer?'}`; return true; }
   tip = lead + Coach.remark(v); return false;
 }
 function noteReply(m) { // after the computer's move
@@ -181,8 +191,8 @@ async function play(from, to, { promotion, dropped } = {}) {
   if (id !== turnId) return true;
   moving = false; refresh();
   if (game.isCheckmate()) board?.topple(game.turn());
-  if (over()) tip = '';
-  else if (coach && m.color === me) {
+  if (over()) { tip = ''; keep(); panel(); return true; }
+  if (coach && m.color === me) {
     let stop = false; thinking = true;
     try { stop = await review(m, before, id); } catch (e) { console.error(e); tip = ''; }
     if (id !== turnId) return true;
@@ -203,24 +213,34 @@ async function reply() {
     await play(best.slice(0, 2), best.slice(2, 4), { promotion: best[4] });
   } catch (e) { if (id === turnId) { thinking = false; console.error(e); trouble = 'Reload the page to try again. Your game is saved.'; panel(); } }
 }
+// A game goes into the history when it ends, or when it is left after a fair number of moves.
+function keep() {
+  const { moves } = state(), sans = game.history().slice(0, moves.length), done = over(); if (!moves.length || (!done && moves.length < 16)) return null;
+  const result = resigned ? 'resigned' : !done ? 'open' : !game.isCheckmate() ? 'draw' : game.turn() === me ? 'loss' : 'win';
+  return keepGame({ id: gid, date: Date.now(), me, level, moves, result, opening: openingOf(sans), caught: caught.filter(c => c.ply < moves.length) });
+}
+function noteCaught() { // the coach stopped this move and it is being taken back: worth replaying later
+  if (!warning) return; const it = describe(warning.m, warning.pre, warning, game.history().length - 1, { caught: true });
+  caught = [...caught.filter(c => c.fen !== it.fen), it].slice(-12); addMistake({ ...it, me, date: Date.now() });
+}
 function interrupt() { turnId++; warning = arrow = glow = null; hintStep = 0; tip = ''; engine.stop(); thinking = moving = false; picked = null; ply = null; board?.halt(); $('promo').close(); }
 function takeBack() {
   if (!game.history({ verbose: true }).some(m => m.color === me)) return;
-  interrupt(); resigned = null;
+  noteCaught(); interrupt(); resigned = null;
   do game.undo(); while (game.turn() !== me);
   save(); refresh(); prepare();
 }
 function step(n) { const len = game.history().length; if (moving || warning) return; ply = n >= len ? null : Math.max(0, n); picked = null; refresh(); }
 function begin(side, lv, opening = null, sans = []) {
-  interrupt(); show('play'); game = new Chess(); for (const s of sans) game.move(s); drill = opening; me = side; level = lv; resigned = null; engine.newGame().catch(() => {}); save();
+  keep(); interrupt(); if (mode !== 'play') desk().stop(); show('play'); game = new Chess(); gid = Date.now(); caught = []; for (const s of sans) game.move(s); drill = opening; me = side; level = lv; resigned = null; engine.newGame().catch(() => {}); save();
   board?.look(board.view, me); refresh(); reply();
 }
 
 /* ---------- choosing moves ---------- */
 // Playing and lessons share the same clicking and dragging.
 const mine = sq => { const p = game.get(sq); return !!p && p.color === me; };
-const table = { get game() { return game; }, can: myTurn, mine, play(a, b, o) { play(a, b, o); return true; } };
-const desk = () => mode === 'learn' ? lesson : table;
+const table = { get game() { return game; }, get me() { return me; }, get glow() { return glow; }, get arrow() { return live() ? arrow : talking ? talk.arrow(ply) : null; }, can: myTurn, mine, play(a, b, o) { play(a, b, o); return true; } };
+const desk = () => ({ learn: lesson, train: trainer })[mode] || table;
 // null: not a legal move. false: legal but refused by the lesson. true: played.
 function attempt(from, to, dropped) {
   const d = desk(), ms = d.game.moves({ square: from, verbose: true }).filter(m => m.to === to); if (!ms.length) return null;
@@ -235,6 +255,7 @@ function pick(sq, dragging, ground) {
     picked = sq === m.to ? m.from : mine(sq) ? sq : null; marks(); return picked;
   }
   const d = desk();
+  if (d.slip && sq && d.mine(sq)) { const m = d.game.history({ verbose: true }).at(-1); d.takeBack(); sq = sq === m.to ? m.from : sq; picked = d.mine(sq) ? sq : null; marks(); return picked; }
   if (!d.can()) { if (mode === 'play' && !live()) step(Infinity); return; }
   if (!dragging && picked) { // a tall piece can hide the square meant, so try the square under the pointer too
     for (const t of new Set([sq, ground])) if (t && t !== picked) { const r = attempt(picked, t); if (r) return; if (r === false) { picked = null; marks(); return; } }
@@ -244,18 +265,27 @@ function pick(sq, dragging, ground) {
 
 /* ---------- playing or learning ---------- */
 function show(m) {
-  if (mode === m) return; mode = m; picked = cursor = null;
-  for (const k of ['play', 'learn']) { $(k).hidden = k !== m; $('t-' + k).setAttribute('aria-pressed', k === m); }
+  if (mode !== m) { mode = m; picked = cursor = null; }
+  for (const k of ['play', 'learn', 'train']) { $(k).hidden = k !== m; $('t-' + k).setAttribute('aria-pressed', k === m && !(k === 'play' && talking)); }
+  const on = m === 'play' && talking; $('t-talk').setAttribute('aria-pressed', on); $('play').classList.toggle('talking', on); document.body.classList.toggle('wide', on);
 }
-function goLearn() { if (mode === 'learn') return; const w = warning; interrupt(); if (w) { game.undo(); save(); } show('learn'); lesson.stop(); if (lesson.o) lesson.walk(lesson.line); else { lesson.reset(); lesson.render(); } board?.look(board.view, lesson.me); refresh(); }
-function goPlay() { if (mode === 'play') return; lesson.stop(); board?.halt(); show('play'); board?.look(board.view, me); refresh(); reply(); }
+function leave() { // put the current activity aside
+  if (mode !== 'play') { desk().stop(); board?.halt(); return; }
+  const w = warning; noteCaught(); interrupt(); if (w) { game.undo(); save(); }
+}
+function goLearn() { if (mode === 'learn') return; leave(); show('learn'); lesson.stop(); if (lesson.o) lesson.walk(lesson.line); else { lesson.reset(); lesson.render(); } board?.look(board.view, lesson.me); refresh(); }
+function goTrain() { if (mode === 'train') return; leave(); show('train'); board?.look(board.view, trainer.me); refresh(); trainer.resume(); }
+function goPlay(e, on = false) {
+  const was = mode; talking = on; if (was === 'play') { show('play'); save(); marks(); panel(); return; }
+  leave(); show('play'); save(); board?.look(board.view, me); refresh(); reply();
+}
 
 /* ---------- controls ---------- */
 function controls() {
   $('first').onclick = () => step(0); $('last').onclick = () => step(Infinity);
   $('prev').onclick = () => step((ply ?? game.history().length) - 1); $('next').onclick = () => !live() && step(ply + 1);
   $('undo').onclick = takeBack;
-  $('resign').onclick = () => { interrupt(); resigned = me; save(); refresh(); board?.topple(me); };
+  $('resign').onclick = () => { interrupt(); resigned = me; save(); keep(); refresh(); board?.topple(me); };
   $('sound').onclick = () => { sound = !sound; save(); panel(); knock(); };
   $('copy').onclick = async () => {
     const g = new Chess(); g.loadPgn(game.pgn()); const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -265,7 +295,8 @@ function controls() {
     try { await navigator.clipboard.writeText(g.pgn()); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; }
     setTimeout(() => $('copy').textContent = 'Copy game', 1600);
   };
-  $('t-play').onclick = goPlay; $('t-learn').onclick = goLearn;
+  $('t-play').onclick = goPlay; $('t-talk').onclick = e => goPlay(e, true); $('t-learn').onclick = goLearn; $('t-train').onclick = goTrain;
+  $('p-review').onclick = () => { const g = keep(); goTrain(); trainer.openGame(g); };
   $('c-on').onclick = () => { coach = !coach; if (!coach) { arrow = glow = null; hintStep = 0; tip = ''; if (warning) { warning = null; reply(); } } save(); marks(); panel(); prepare(); };
   $('c-hint').onclick = () => ask('hint'); $('c-threat').onclick = () => ask('threat');
   $('c-back').onclick = takeBack; $('c-keep').onclick = () => { const v = warning; warning = null; save(); tip = `All right. For next time, ${v.bestSan} was the stronger move.`; panel(); reply(); };
@@ -291,15 +322,15 @@ function controls() {
   $('board').onkeydown = e => {
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
     if (D) {
-      e.preventDefault(); if (!cursor) cursor = (mode === 'learn' ? lesson.me : me) === 'w' ? 'e2' : 'e7'; else {
+      e.preventDefault(); if (!cursor) cursor = desk().me === 'w' ? 'e2' : 'e7'; else {
         const s = board.side === 'w' ? 1 : -1, c = v => Math.max(0, Math.min(7, v));
         cursor = 'abcdefgh'[c('abcdefgh'.indexOf(cursor[0]) + D[0] * s)] + (c(cursor[1] - 1 + D[1] * s) + 1);
       }
-      const p = desk().game.get(cursor); $(mode === 'learn' ? 'l-text' : 'detail').textContent = cursor + (p ? `, ${word(p.color)} ${NAMES[p.type]}` : ', empty'); marks();
+      const p = desk().game.get(cursor); $({ play: 'detail', learn: 'l-text', train: 'k-text' }[mode]).textContent = cursor + (p ? `, ${word(p.color)} ${NAMES[p.type]}` : ', empty'); marks();
     } else if ((e.key === 'Enter' || e.key === ' ') && cursor) { e.preventDefault(); pick(cursor); }
     else if (e.key === 'Escape') { picked = cursor = null; marks(); }
   };
-  document.addEventListener('keydown', e => { if (mode !== 'learn' || !lesson.o || e.target.closest('input,select,canvas,dialog')) return; if (e.key === 'ArrowRight') lesson.forward(); if (e.key === 'ArrowLeft') lesson.backward(); });
+  document.addEventListener('keydown', e => { if (e.target.closest('input,select,canvas,dialog')) return; if (mode === 'play') { if (talking && e.key === 'ArrowLeft') $('prev').click(); if (talking && e.key === 'ArrowRight') $('next').click(); return; } if (mode === 'train') { if (e.key === 'ArrowRight') trainer.step(1); if (e.key === 'ArrowLeft') trainer.step(-1); return; } if (!lesson.o) return; if (e.key === 'ArrowRight') lesson.forward(); if (e.key === 'ArrowLeft') lesson.backward(); });
   $('board').onblur = () => { if (cursor) { cursor = null; marks(); } };
 }
 
@@ -310,7 +341,7 @@ function start(saved) {
   engine = new Engine(p => { $('load').value = p; });
   engine.ready.then(() => { $('load').hidden = true; panel(); }, e => { console.error(e); $('load').hidden = true; trouble = 'Reload the page to try again. Your game is saved.'; panel(); });
   try {
-    board = new Board($('board'), { onPick: pick, onDrop: (a, b) => { const r = !!b && b !== a && desk().can() && attempt(a, b, true); if (r === false && picked && b && b !== a) { picked = null; marks(); } return !!r; }, canGrab: sq => (desk().can() || (warning && mode === 'play')) && desk().mine(sq) });
+    board = new Board($('board'), { onPick: pick, onDrop: (a, b) => { const r = !!b && b !== a && desk().can() && attempt(a, b, true); if (r === false && picked && b && b !== a) { picked = null; marks(); } return !!r; }, canGrab: sq => (desk().can() || desk().slip || (warning && mode === 'play')) && desk().mine(sq) });
     if (me === 'b') { board.side = 'b'; board.fit(true); }
   } catch (e) { console.error(e); $('fallback').hidden = false; $('fallback').textContent = 'The 3D board needs WebGL, which this browser has turned off. Turn on hardware acceleration, or try another browser.'; }
   $('promo').addEventListener('close', () => { picked = null; if (!moving) arrange(); });
@@ -318,6 +349,9 @@ function start(saved) {
     board: () => board, refresh, marks, knock, clear: () => { picked = null; board?.halt(); }, turn: side => board?.look(board.view, side),
     playOn: (sans, o) => { lesson.stop(); begin(o.side, level, o.id, sans); },
   });
+  trainer = new Trainer({ active: () => mode === 'train', engine: () => engine, board: () => board, refresh, marks, knock, clear: () => { picked = null; board?.halt(); $('promo').close(); }, turn: side => { if (board && board.side !== side) board.look(board.view, side); } });
+  talk = new Commentary({ engine: () => engine, alive: () => mode === 'play' && talking, step }); $('talk').append(talk.el); show('play');
+  if (over()) keep(); // a game finished before there was a history
   controls(); refresh(); reply();
 }
 const hot = window.claude?.hot;

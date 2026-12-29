@@ -1,6 +1,6 @@
 # Chess Instructor
 
-A realistic 3D chess board that plays against you, teaches openings and coaches you as you play. It is one HTML page with no server, account or tracking.
+A realistic 3D chess board that plays against you, teaches openings, coaches you as you play and trains you on your own mistakes. It is one HTML page with no server, account or tracking.
 
 ![The 3D board during a game, with the coach open beside it](screenshot.png)
 
@@ -10,8 +10,13 @@ A realistic 3D chess board that plays against you, teaches openings and coaches 
 - **Learn 40 openings** (20 offenses and 20 defenses, 129 lines). Walk through each line with the moves explained, then play it from memory.
 - **Practice an opening in a real game.** The computer answers with moves from the lesson for as long as you follow it.
 - **Get coaching** when you want it: warnings about serious mistakes, explanations, hints and threats.
+- **Follow a running commentary.** Every move by both sides gets a note beside the board: what it does, how good it was, what was better and who stands better now. It works during a game and on saved ones.
+- **Review your games.** See the moves that cost you most, why, and what was better.
+- **Replay your mistakes.** Those positions, and moves the coach stopped, come back as puzzles until you have found a good move twice.
+- **Solve 667 tactics puzzles** from real games: forks, pins, skewers, discovered attacks, removing the defender and checkmates. They get harder as you improve.
+- **Practice 15 endgames** against the engine at full strength, with a warning when a move lets the result slip.
 
-Games and lesson progress are saved in your browser only.
+Games, lessons and training progress are saved in your browser only.
 
 ## Run it
 
@@ -43,7 +48,11 @@ npm run check-lessons  # checks every lesson move with the engine
 | --- | --- |
 | `src/js/openings.js` | The lessons, written as annotated moves |
 | `src/js/coach.js` | How the coach judges and explains moves |
+| `src/js/commentary.js` | The running commentary: wording and panel |
 | `src/js/lesson.js` | Walk-through and practice |
+| `src/js/train.js` | The Train tab: reviews, puzzles and endgames |
+| `src/js/games.js` | Saved games, the review and the schedule for mistakes |
+| `src/js/puzzles.js`, `src/js/endgames.js` | The puzzles and endgames |
 | `src/js/engine.js` | The opponent and its strength levels |
 | `src/js/board.js`, `src/js/pieces.js` | The 3D board and pieces |
 | `src/js/main.js` | Rules, turns and the side panel |

@@ -28,7 +28,7 @@ const packed = id => document.getElementById(id)?.textContent.trim();
 const unpack = text => new Response(new Blob([Uint8Array.from(atob(text), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip')));
 
 export class Engine {
-  constructor(progress) { this.lines = new Set(); this.queue = Promise.resolve(); this.ready = this.start(progress); }
+  constructor(progress) { this.lines = new Set(); this.cuts = 0; this.queue = Promise.resolve(); this.ready = this.start(progress); }
   async start(progress) {
     try { await this.boot('vendor/stockfish.js', 'vendor/stockfish.wasm', progress); }
     catch (e) { if (packed('engine-wasm')) throw e; console.warn('WebAssembly engine unavailable, using the JavaScript build', e); this.worker?.terminate(); await this.boot('vendor/stockfish-asm.js', null, progress); }
@@ -60,7 +60,7 @@ export class Engine {
     catch (e) { this.worker.terminate(); this.lines.clear(); this.ready = this.start(() => {}); this.ready.catch(() => {}); throw e; }
     finally { this.busy = false; }
   }
-  stop() { if (this.busy) this.send('stop'); }
+  stop() { if (this.busy) { this.cuts++; this.send('stop'); } } // cuts: how many searches were ended early
   newGame() { return this.queue = this.queue.catch(() => {}).then(async () => { await this.ready; this.send('ucinewgame'); }); }
   // Full-strength look at a position. where: "startpos moves ..." or "fen ...". Scores are for the side to move.
   analyse(where, { ms = 600, lines = 1 } = {}) {

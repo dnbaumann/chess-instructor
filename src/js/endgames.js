@@ -1,0 +1,36 @@
+// Essential endings, played out against the engine at full strength.
+// goal 'win' ends at checkmate, or earlier: until 'queen' (a pawn has promoted and the win is clear) or 'pawn' (the enemy pawn is gone).
+// goal 'draw' ends with a drawn game, or after the student has held for HOLD moves.
+export const HOLD = 12;
+export const ENDGAMES = [
+  { id: 'two-rooks', group: 'Basic checkmates', name: 'Two rooks', side: 'w', goal: 'win', fen: '8/8/4k3/8/8/8/8/R3K2R w - - 0 1',
+    ideas: ['One rook guards a row while the other gives check on the next one.', 'If the king comes near a rook, swing that rook to the far side of the board.'] },
+  { id: 'queen', group: 'Basic checkmates', name: 'King and queen', side: 'w', goal: 'win', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1',
+    ideas: ['Use the queen to shrink the king\'s box, a knight\'s move away from it.', 'Once the king is on the edge, bring your own king up to help.', 'Watch for stalemate: leave the king a square until you can give mate.'] },
+  { id: 'rook', group: 'Basic checkmates', name: 'King and rook', side: 'w', goal: 'win', fen: '8/8/8/4k3/8/8/8/4K2R w - - 0 1',
+    ideas: ['Cut the king off with the rook, then walk your king up.', 'When the kings face each other, a rook check pushes the enemy king back a row.', 'If nothing works, a waiting move with the rook often does.'] },
+  { id: 'bishops', group: 'Basic checkmates', name: 'Two bishops', side: 'w', goal: 'win', fen: '8/8/4k3/8/8/8/8/2B1KB2 w - - 0 1',
+    ideas: ['Side by side, the bishops build a wall the king cannot cross.', 'Your king has to help. Drive the enemy king to a corner; any corner will do.', 'You have fifty moves, so keep making the box smaller.'] },
+  { id: 'opposition', group: 'Pawn endings', name: 'King and pawn: take the opposition', side: 'w', goal: 'win', until: 'queen', fen: '8/8/4k3/8/4K3/8/4P3/8 w - - 0 1',
+    ideas: ['Kings facing each other with one square between them: whoever has to move gives way.', 'Lead with the king and keep the pawn behind it.', 'A spare pawn move passes the turn to the other side.'] },
+  { id: 'breakthrough', group: 'Pawn endings', name: 'Pawn breakthrough', side: 'w', goal: 'win', until: 'queen', fen: '8/ppp5/8/PPP5/6k1/8/8/6K1 w - - 0 1',
+    ideas: ['Three pawns against three, but yours are further up the board.', 'Give up one or two pawns so that the last one runs through.'] },
+  { id: 'outside-pawn', group: 'Pawn endings', name: 'Outside passed pawn', side: 'w', goal: 'win', until: 'queen', fen: '8/5p1p/4k1p1/8/P3K1P1/7P/5P2/8 w - - 0 1',
+    ideas: ['The far pawn is a decoy: push it and the enemy king has to follow.', 'While that king is away, take the pawns on the other side.'] },
+  { id: 'lucena', group: 'Rook and queen endings', name: 'Build a bridge (Lucena)', side: 'w', goal: 'win', until: 'queen', fen: '6K1/4k1P1/8/8/8/8/7r/5R2 w - - 0 1',
+    ideas: ['Your king blocks its own pawn, so first push the enemy king further away with a check.', 'Then put the rook on the fourth row.', 'When your king steps out and the checks start, block them with that rook. That is the bridge.'] },
+  { id: 'rook-pawn', group: 'Rook and queen endings', name: 'Rook against pawn', side: 'w', goal: 'win', until: 'pawn', fen: '8/8/8/8/3k4/3p4/8/K6R w - - 0 1',
+    ideas: ['The rook cannot stop a pawn guarded by its king alone, so your own king has to hurry back.', 'Attack the pawn from the side or from behind.'] },
+  { id: 'queen-pawn', group: 'Rook and queen endings', name: 'Queen against a pawn about to promote', side: 'w', goal: 'win', until: 'pawn', fen: 'K7/8/8/8/8/8/3pk3/7Q w - - 0 1',
+    ideas: ['Check and pin until the king has to step in front of its own pawn.', 'Each time it does, you gain one move: bring your king closer.', 'Repeat until your king is near enough to help.'] },
+  { id: 'hold-pawn', group: 'Save the draw', name: 'Hold against king and pawn', side: 'b', goal: 'draw', fen: '8/4k3/8/4P3/4K3/8/8/8 b - - 0 1',
+    ideas: ['Stay in front of the pawn.', 'When you have to step back, go straight back, so you can face the enemy king when it comes forward.'] },
+  { id: 'philidor', group: 'Save the draw', name: 'Third-row defense (Philidor)', side: 'b', goal: 'draw', fen: '4k3/7R/r7/3KP3/8/8/8/8 b - - 0 1',
+    ideas: ['Keep your rook on your third row so the enemy king cannot step forward.', 'Once the pawn advances to that row, drop your rook to the far end and check from behind.'] },
+  { id: 'wrong-bishop', group: 'Save the draw', name: 'The wrong bishop', side: 'b', goal: 'draw', fen: '8/8/4k3/7P/8/3B1K2/8/8 b - - 0 1',
+    ideas: ['The bishop does not control the corner where this pawn promotes.', 'Get your king to that corner and nobody can drive it out.'] },
+  { id: 'rook-file-pawn', group: 'Save the draw', name: 'Pawn on the edge', side: 'b', goal: 'draw', fen: '8/5k2/8/6K1/7P/8/8/8 b - - 0 1',
+    ideas: ['Against a pawn on the edge, reaching the corner in front of it is enough.', 'Trapped in the corner with no move is stalemate, and that is a draw.'] },
+  { id: 'queen-edge', group: 'Save the draw', name: 'Edge pawn against a queen', side: 'b', goal: 'draw', fen: '8/6K1/8/8/8/1Q6/p7/1k6 b - - 0 1',
+    ideas: ['You are a queen down, but the pawn is one step from promoting.', 'In the corner your king has no moves, so the queen has to let you out or it is stalemate.'] },
+];

@@ -1,15 +1,15 @@
 {
   "name": "chess-instructor",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "A realistic 3D chess board with opening lessons and a coach",
+  "description": "A realistic 3D chess board with opening lessons, a coach, game review, puzzles and endgames",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "start": "python3 -m http.server 8123 --bind 127.0.0.1 --directory src",
     "check-lessons": "node test/book.mjs deep",
-    "test": "bash test/all.sh 1 2 6 7 && bash test/all.sh 5 8 9"
+    "test": "bash test/all.sh 1 2 6 7 && bash test/all.sh 5 8 9 && bash test/all.sh 10 11 && for i in 0 1 2 3; do PART=$i bash test/all.sh 12 || exit 1; done && for i in 0 1 2; do PART=$i bash test/all.sh 13 || exit 1; done"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

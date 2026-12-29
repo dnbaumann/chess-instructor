@@ -6,9 +6,9 @@ export const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen
 export const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const split = lan => ({ from: lan.slice(0, 2), to: lan.slice(2, 4), promotion: lan[4] });
 // expected share of points, 0 to 100, for a score in hundredths of a pawn
-const chance = cp => 100 / (1 + Math.exp(-0.00368208 * cp));
+export const chance = cp => 100 / (1 + Math.exp(-0.00368208 * cp));
 
-const amount = n => n >= 8 ? 'a queen' : n >= 5 ? 'a rook' : n >= 3 ? 'a piece' : n === 2 ? 'about two pawns' : 'a pawn';
+export const amount = n => n >= 8 ? 'a queen' : n >= 5 ? 'a rook' : n >= 3 ? 'a piece' : n === 2 ? 'about two pawns' : 'a pawn';
 
 // Follow a line until the captures stop; how much material does the first mover gain?
 export function gain(fen, pv) {
@@ -21,7 +21,7 @@ export function gain(fen, pv) {
   }
   return { net, first };
 }
-const mateIn = n => n === 1 ? 'checkmate next move' : `checkmate in ${n}`;
+export const mateIn = n => n === 1 ? 'checkmate next move' : `checkmate in ${n}`;
 
 // before: lines from the position the student faced. after: lines from the opponent's side once they moved.
 export function judge(move, before, after) {
@@ -31,6 +31,7 @@ export function judge(move, before, after) {
   const had = gain(move.before, best.pv);
   let why = '';
   if (a.mate > 0) why = `This allows ${mateIn(a.mate)}${reply.first ? `, starting with ${reply.first.san}` : ''}.`;
+  else if (!a.pv.length) why = 'This lets the game end in a draw.';
   else if (lost >= 1 && reply.first) why = `The computer can answer ${reply.first.san}, and you come out ${amount(lost)} down.`;
   else if (best.mate > 0) why = `You had a forced ${mateIn(best.mate)}.`;
   else if (had.net >= 1 && had.net > -lost) why = `You missed a chance to win ${amount(had.net)}.`;

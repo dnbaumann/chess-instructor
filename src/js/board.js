@@ -92,7 +92,7 @@ export class Board {
     this.markMat = {};
     const mm = (n, color, opacity, map) => this.markMat[n] = new THREE.MeshBasicMaterial({ color, opacity, map: map || null, transparent: true, depthWrite: false, toneMapped: false });
     mm('last', '#f0c63c', .36); mm('pick', '#ffdf6b', .55); mm('check', '#ff2a1c', .95, blot(4, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,.1)']])); mm('dot', '#fff3cf', .82); mm('take', '#ff5a3c', .85);
-    mm('cursor', '#ffffff', .95); mm('arrow', '#ffcf4a', .88);
+    mm('cursor', '#ffffff', .95); mm('arrow', '#ffcf4a', .88); mm('slip', '#ff5a3c', .85);
     this.geoSq = new THREE.PlaneGeometry(1, 1); this.geoDot = new THREE.CircleGeometry(.14, 28); this.geoRing = new THREE.RingGeometry(.4, .47, 40);
     this.geoShadow = new THREE.PlaneGeometry(1, 1);
 
@@ -192,17 +192,17 @@ export class Board {
     await this.animate(800, t => { b.rotation.z = -t * t * 1.47; b.position.set(-.3 * t, .3 * t * t, 0); });
   }
 
-  mark({ last, picked, targets = [], check, cursor, arrow }) {
+  mark({ last, picked, targets = [], check, cursor, arrow, slip }) {
     this.marks.clear();
     const put = (geo, mat, sq, y) => { const m = new THREE.Mesh(geo, this.markMat[mat]); m.rotation.x = -Math.PI / 2; m.position.copy(at(sq)); m.position.y = y; this.marks.add(m); };
     if (last) for (const s of last) put(this.geoSq, 'last', s, .002);
     if (check) put(this.geoSq, 'check', check, .003);
     if (picked) put(this.geoSq, 'pick', picked, .003);
     for (const t of targets) t.take ? put(this.geoRing, 'take', t.square, .009) : put(this.geoDot, 'dot', t.square, .008);
-    if (arrow) {
-      const a = at(arrow[0]), b = at(arrow[1]), len = a.distanceTo(b) - .12, w = .07, h = .2, s = new THREE.Shape();
+    for (const [way, mat] of [[slip, 'slip'], [arrow, 'arrow']]) if (way) {
+      const a = at(way[0]), b = at(way[1]), len = a.distanceTo(b) - .12, w = .07, h = .2, s = new THREE.Shape();
       s.moveTo(.3, -w); s.lineTo(len - .34, -w); s.lineTo(len - .34, -h); s.lineTo(len, 0); s.lineTo(len - .34, h); s.lineTo(len - .34, w); s.lineTo(.3, w);
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), this.markMat.arrow); m.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x)); m.position.copy(a); m.position.y = .014; this.marks.add(m);
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), this.markMat[mat]); m.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x)); m.position.copy(a); m.position.y = mat === 'slip' ? .012 : .014; this.marks.add(m);
     }
     if (cursor) put(this.geoRing, 'cursor', cursor, .01);
     this.draw();
